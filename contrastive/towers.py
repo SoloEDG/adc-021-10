@@ -28,3 +28,18 @@ def pullback(grad,cache,params,side):
     result={side+'_w2':h.T@dz,side+'_w1':x.T@dh,side+'_b1':dh.sum(axis=0)}
     if not all(np.isfinite(g).all() for g in result.values()):raise ValueError('nonfinite tower gradient')
     return result
+
+def input_gradient(grad,cache,params,side):
+    """Gradient of the loss w.r.t. the tower's *raw input* ``x``.
+
+    Same back-propagation as :func:`pullback` through normalization, the second
+    linear layer and the tanh; the final step is ``dx = dh_pre @ w1.T``.
+    Coordinate migration leaves this quantity invariant for any orthogonal Q
+    because the projection change and the feature-gradient change cancel.
+    """
+    x,h,y,norm=cache
+    dz=(grad-y*np.sum(grad*y,axis=1,keepdims=True))/norm
+    dh_pre=(dz@params[side+'_w2'].T)*(1-h*h)
+    dx=dh_pre@params[side+'_w1'].T
+    if not np.isfinite(dx).all():raise ValueError('nonfinite input gradient')
+    return dx
